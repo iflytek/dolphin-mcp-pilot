@@ -9,9 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
----
+### Fixed
 
-## [0.4.0] - 2026-11-26
+- Preserve intentionally paused schedules when editing task content. Before taking a workflow offline, record which schedules are active and restore only those schedules.
 
 ### Added
 
@@ -38,7 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Verified
 
 - Ruff lint/format, Bandit, NOTICE validation, and package build all pass.
-- 39 unit/integration tests plus 6 subtests pass; wheel installation and import
+- 40 non-E2E tests plus 6 subtests pass; wheel installation and import
   report package and metadata version `0.4.0`.
 - Local Docker MCP smoke: 29/29 checks pass. MCP client `2.3.0` and legacy
   client `1.29.0` both complete `tools/list` against the same MCP 2.0 server.

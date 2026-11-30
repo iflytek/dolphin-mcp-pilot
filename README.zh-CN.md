@@ -42,6 +42,15 @@ Apache DolphinScheduler（小海豚调度系统）的生产级 MCP 服务器。
 - **资源内容管理** 与 **版本回滚 / 工作流克隆**
 - **原始 API 透传**，覆盖未封装的边缘场景
 
+## 服务端与 DolphinScheduler 版本对应关系
+
+| MCP 服务端 | DolphinScheduler 后端 | 依据与适用范围 |
+|---|---|---|
+| 0.4.0 开发分支（未发布） | 3.4.2 standalone | [Docker E2E 套件](tests/e2e/deploy/docker-compose.yml)的默认目标。覆盖套件实际执行的操作，不代表全部工具都已验证。 |
+| 0.3.0 开发快照 `18aa99d` | 3.2.2 standalone | [调整调度案例](cases/safe-weekday-schedule-change/README.md)；创建 DAG 时需要补 `isCache`，不是全量兼容认证。 |
+
+其他 3.x 版本不在此表的验证范围内，请在预发布环境验证所需操作。MCP 客户端及协议版本描述的是 Agent 到服务端的连接，不是 DolphinScheduler REST API 版本。目前工具列表不会按后端版本自动过滤。
+
 ## 🚀 快速开始
 
 ### 前置条件
