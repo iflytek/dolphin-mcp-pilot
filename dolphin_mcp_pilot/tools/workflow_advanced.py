@@ -1015,6 +1015,33 @@ def register_workflow_advanced_tools(mcp: MCPServer):
         current_state = pd.get("releaseState", "OFFLINE")
         was_online = current_state == "ONLINE"
 
+        def schedule_states():
+            states = {}
+            page = 1
+            while True:
+                response = ds_get(
+                    f"/projects/{pcode}/schedules?pageNo={page}&pageSize=100"
+                    f"&processDefinitionCode={workflow_code}"
+                )
+                require_ok(response, "读取关联调度状态")
+                data = response["data"]
+                rows = data["totalList"]
+                for row in rows:
+                    if row.get("processDefinitionCode") == workflow_code:
+                        states[row["id"]] = row["releaseState"]
+                if len(rows) < 100 or page * 100 >= int(
+                    data.get("total", page * 100 + 1)
+                ):
+                    return states
+                page += 1
+
+        active_schedules = set()
+        if was_online and auto_offline and auto_online and auto_online_schedule:
+            deadline.stage = "snapshot_schedules"
+            active_schedules = {
+                sid for sid, state in schedule_states().items() if state == "ONLINE"
+            }
+
         # 如果在线且允许自动下线，先下线
         deadline.stage = "offline"
         if was_online and auto_offline:
@@ -1482,44 +1509,24 @@ def register_workflow_advanced_tools(mcp: MCPServer):
 
         # 6. 恢复调度（v2.0.11: DS 下线工作流会连带下线调度）
         deadline.stage = "schedule"
-        if release_state == "ONLINE" and auto_online_schedule:
-            try:
-                sch_result = ds_get(
-                    f"/projects/{pcode}/schedules?pageNo=1&pageSize=10"
-                    f"&processDefinitionCode={workflow_code}"
+        if release_state == "ONLINE" and active_schedules:
+            current_schedules = schedule_states()
+            restored = []
+            for sid in sorted(active_schedules):
+                state = current_schedules.get(sid)
+                if state == "ONLINE":
+                    continue
+                if state != "OFFLINE":
+                    raise RuntimeError(f"无法确认调度 {sid} 当前状态，未恢复")
+                require_ok(
+                    ds_post(f"/projects/{pcode}/schedules/{sid}/online"),
+                    f"恢复调度 {sid}",
                 )
-                if sch_result.get("code") == 0:
-                    schedules = sch_result.get("data", {}).get("totalList", []) or []
-                    for s in schedules:
-                        if s.get("processDefinitionCode") == workflow_code:
-                            sid = s.get("id")
-                            sstate = s.get("releaseState", "OFFLINE")
-                            if sstate != "ONLINE":
-                                online_sch = ds_post(
-                                    f"/projects/{pcode}/schedules/{sid}/online"
-                                )
-                                if online_sch.get("code") == 0:
-                                    schedule_action = (
-                                        f"已自动恢复调度 schedule_id={sid}"
-                                    )
-                                else:
-                                    schedule_action = (
-                                        f"调度恢复失败 schedule_id={sid}: "
-                                        f"{online_sch.get('msg')}。请手动 ds_online_schedule"
-                                    )
-                            else:
-                                schedule_action = f"调度已是 ONLINE (schedule_id={sid})"
-                            break
-                if not schedule_action:
-                    schedule_action = "工作流没有关联调度，无需恢复"
-            except _EditTimeout:
-                raise
-            except Exception as e:
-                schedule_action = f"调度恢复异常: {str(e)[:100]}"
+                restored.append(sid)
+            schedule_action = f"已恢复调度: {restored}" if restored else None
 
         expected_release = "ONLINE" if was_online and auto_online else "OFFLINE"
-        schedule_failed = schedule_action.startswith(("调度恢复失败", "调度恢复异常"))
-        completed = release_state == expected_release and not schedule_failed
+        completed = release_state == expected_release
         return {
             "workflow_code": workflow_code,
             "operations_applied": applied_count,

@@ -63,6 +63,7 @@ class FakeDS:
 
     def __init__(self):
         self.state = workflow()
+        self.schedule_state = "OFFLINE"
         self.put_count = 0
         self.get_paths = []
         self.post_paths = []
@@ -83,7 +84,7 @@ class FakeDS:
                         {
                             "id": 8,
                             "processDefinitionCode": WORKFLOW_CODE,
-                            "releaseState": "OFFLINE",
+                            "releaseState": self.schedule_state,
                         }
                     ]
                 },
@@ -121,8 +122,10 @@ class FakeDS:
             return {"code": 0}
         if path.endswith("/release") and data.get("releaseState") == "OFFLINE":
             self.state["data"]["processDefinition"]["releaseState"] = "OFFLINE"
+            self.schedule_state = "OFFLINE"
             return {"code": 0}
         if path == "/projects/1/schedules/8/online":
+            self.schedule_state = "ONLINE"
             return {"code": 0}
         raise AssertionError(f"unexpected POST {path}")
 
@@ -197,7 +200,18 @@ class TaskContentEditingTests(unittest.TestCase):
         self.assertEqual(self.fake.put_count, 1)
         actual = self.fake.state["data"]["taskDefinitionList"][0]["taskParams"]["sql"]
         self.assertEqual(actual, NEW_SQL)
-        self.assertIn("/projects/1/schedules/8/online", self.fake.post_paths)
+        self.assertNotIn("/projects/1/schedules/8/online", self.fake.post_paths)
+        self.assertEqual(self.fake.schedule_state, "OFFLINE")
+
+    def test_apply_restores_previously_active_schedule(self):
+        self.fake.schedule_state = "ONLINE"
+        result = self.apply_patch()
+        self.assertTrue(result["content_verified"])
+        self.assertEqual(result["status"], "updated")
+        self.assertEqual(
+            self.fake.post_paths.count("/projects/1/schedules/8/online"), 1
+        )
+        self.assertEqual(self.fake.schedule_state, "ONLINE")
 
     def test_version_conflict_rejects_write(self):
         with self.assertRaisesRegex(ValueError, "版本已变化"):
