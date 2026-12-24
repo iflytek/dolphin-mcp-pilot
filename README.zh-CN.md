@@ -2,6 +2,8 @@
 
 <div align="center">
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-iflytek-dolphin-mcp-pilot-12833ae5/badge.svg)](https://www.tensorblock.co/mcp/servers/github-iflytek-dolphin-mcp-pilot-12833ae5)
+
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![CI](https://github.com/iflytek/dolphin-mcp-pilot/actions/workflows/ci.yml/badge.svg)](https://github.com/iflytek/dolphin-mcp-pilot/actions/workflows/ci.yml)
